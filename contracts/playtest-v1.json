@@ -1,0 +1,20 @@
+{
+  "id": "playtest-receipt",
+  "version": 1,
+  "required": [
+    "revision",
+    "engine",
+    "engineVersion",
+    "platform",
+    "scenario",
+    "expected",
+    "observed",
+    "result",
+    "evidence"
+  ],
+  "results": [
+    "pass",
+    "fail",
+    "blocked"
+  ]
+}
