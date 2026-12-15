@@ -54,20 +54,32 @@ function watch(page,file) {
         hasTouch:mobile, colorScheme:mobile?'light':'dark',offline:true});
       const errors=watch(page,file);
       await page.addInitScript(()=>{
-        let pending, time=0;
-        window.requestAnimationFrame=fn=>{pending=fn};
-        window.framesFor=n=>{for(let i=0;i<n;i++)pending(time+=1000/60)};
+        const pending=[];
+        let time=0;
+        window.requestAnimationFrame=fn=>pending.push(fn);
+        window.framesFor=n=>{
+          let calls=0;
+          for(let i=0;i<n;i++){
+            time+=1000/60;
+            const frame=pending.splice(0);
+            if(frame.length>1)throw Error('Multiple game frame loops');
+            for(const fn of frame){fn(time);calls++}
+          }
+          return calls;
+        };
       });
       await page.goto(file);
       const wait = n=>page.evaluate(n=>window.framesFor(n),n);
       const hit = ()=>mobile?page.locator('canvas').tap():page.keyboard.press('Space');
       const status = ()=>page.locator('#status').innerText();
       await wait(1);
+      assert.equal(await wait(120),0,'Idle start screen');
       if(process.env.PREVIEW) await page.screenshot({path:mobile?'phone.png':'desktop.png'});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await hit();await wait(1);await wait(105);
       assert.match(await status(),/Missed/);
       assert.match(await status(),/roof 1.*gold edge/);
+      assert.equal(await wait(120),0,'Idle retry screen');
       for(const [tick,hint] of [[40,/jump later/i],[71,/jump earlier/i]]){
         await hit();await wait(1+tick);await hit();await wait(110);
         assert.match(await status(),hint);
@@ -75,6 +87,12 @@ function watch(page,file) {
       await hit();await wait(1);
       await page.keyboard.press('p');await wait(60);
       assert.equal(await status(),'Paused');
+      assert.equal(await wait(120),0,'Idle pause screen');
+      await page.evaluate(()=>{
+        window.dispatchEvent(new Event('resize'));
+        window.dispatchEvent(new Event('resize'));
+      });
+      assert.equal(await wait(60),1,'Resize refreshes the paused scene once');
       await page.keyboard.press('p');await wait(1);
       let tick=0;
       for(const next of [59,135,204,282,347,417,504]){
@@ -84,6 +102,7 @@ function watch(page,file) {
       await wait(563-tick);
       assert.match(await status(),/Bell reached/);
       assert.equal(await page.locator('#count').innerText(),'8 / 8');
+      assert.equal(await wait(120),0,'Idle finish screen');
       await page.keyboard.press('r');await wait(1);
       assert.equal(await page.locator('#count').innerText(),'1 / 8');
       await page.locator('#reset').click();
@@ -124,6 +143,16 @@ function watch(page,file) {
     await realtime.keyboard.press('Space');
     await realtime.keyboard.press('Space');
     await realtime.waitForFunction(()=>player.y < 320, null, {timeout:2000});
+    await realtime.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    await realtime.getByText('Paused',{exact:true}).waitFor({timeout:2000});
+    const frozen=await realtime.evaluate(()=>player.tick);
+    await realtime.setViewportSize({width:390,height:760});
+    await realtime.waitForFunction(()=>document.querySelector('canvas').width===560,null,{timeout:2000});
+    await realtime.emulateMedia({reducedMotion:'reduce'});
+    await realtime.waitForFunction(()=>reduced,null,{timeout:2000});
+    assert.equal(await realtime.evaluate(()=>player.tick),frozen);
+    await realtime.keyboard.press('p');
+    await realtime.waitForFunction(tick=>player.tick>tick,frozen,{timeout:2000});
     await realtime.close();
     assert.deepEqual(realtimeErrors,[]);
     assert.equal(digest(path),sha256,'Standalone file changed during playtest');
@@ -136,7 +165,7 @@ function watch(page,file) {
         platform:process.platform+' '+process.arch,
         scenario:'Offline keyboard and simulated touch with controlled animation frames',
         expected:'Fall, retry, pause, finish all eight roofs and reset in each mode',
-        observed:'Graphics startup recovery passed. Both modes passed including missed jump guidance, rendering fault and offline reload. Real-time fall, retry and jump also passed.',
+        observed:'Graphics startup recovery passed. Both modes passed including idle frame checks, missed jump guidance, rendering fault and offline reload. Real-time fall, retry, jump, simulated focus loss, resize and resume passed.',
         result:'pass',
         evidence:'https://github.com/fengie/Heaven_gametest_1/blob/'+revision+'/playtest.cjs',
         sha256

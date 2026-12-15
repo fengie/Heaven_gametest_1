@@ -6,6 +6,8 @@ Reach the bell on roof eight. Space or tap starts the run. Press again near each
 
 After a fall, the message names the roof you left and suggests when to jump next time. If graphics cannot start, choose Reload or try another browser with Canvas 2D. A failed game frame stops the run and shows an error. In the downloaded HTML file, press Tab then Enter or tap Reload to start fresh offline. If it keeps failing, download a fresh copy or open the previous release.
 
+Switching away pauses the run. Press P, Space or tap to resume. Start, pause, retry and finish screens stop requesting animation frames while idle. Resizing or changing the system motion preference refreshes the scene without advancing the runner.
+
 ## Reproduce
 
 Open index.html alongside game.js for development. Run these checks using Python 3.11+ and Node 22 from a clean checkout.
