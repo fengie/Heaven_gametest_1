@@ -25,8 +25,8 @@ canvas{width:100%;display:block;margin:16px auto;touch-action:none;border-radius
 <script src="game.js"></script>
 <script>
 const el = id => document.getElementById(id);
-const canvas = document.querySelector('canvas'), c = canvas.getContext('2d');
-let player, mode, press, advance, previous, reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canvas = document.querySelector('canvas');
+let c, sky, player, mode, press, advance, previous, reduced;
 function setMode(next) {
   mode=next;
   el('pause').disabled = !['running','paused'].includes(mode);
@@ -57,20 +57,23 @@ function act(){
   else if(mode==='paused')pause();
   else reset('running');
 }
-function fail(){
+function fail(startup=false){
   if(mode==='error')return;
   mode='error';
   el('status').setAttribute('role','alert');
-  el('status').textContent='ERROR · Run interrupted. Reload to restart. If it happens again, download a fresh copy.';
+  el('status').textContent=startup
+    ? 'ERROR · Browser graphics unavailable. Reload or try another browser with Canvas 2D.'
+    : 'ERROR · Run interrupted. Reload to restart. If it happens again, download a fresh copy.';
   for(const id of ['pause','reset','action'])el(id).disabled=true;
   el('action').hidden=true;
   el('reload').hidden=false;
   el('status').tabIndex=-1;
   el('status').focus();
-  console.error('Ember Run: simulation or rendering unavailable');
+  console.error(startup ? 'Ember Run: graphics initialization unavailable'
+                        : 'Ember Run: simulation or rendering unavailable');
 }
 el('reload').onclick=()=>location.reload();
-window.addEventListener('error',fail);
+window.addEventListener('error',()=>fail());
 el('pause').onclick=()=>{pause();el('action').focus({preventScroll:true})};
 el('reset').onclick=()=>{reset();el('action').focus({preventScroll:true})};
 el('action').onclick=act;
@@ -91,8 +94,13 @@ function poly(color,...p){
   c.closePath();c.fillStyle=color;c.fill();
 }
 function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
-const sky=c.createLinearGradient(0,0,0,480);
-sky.addColorStop(0,'#302540');sky.addColorStop(.44,'#c35348');sky.addColorStop(.72,'#ffb961');sky.addColorStop(1,'#642938');
+function initGraphics(){
+  reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  c=canvas.getContext('2d');
+  if(!c)throw Error('Canvas unavailable');
+  sky=c.createLinearGradient(0,0,0,480);
+  sky.addColorStop(0,'#302540');sky.addColorStop(.44,'#c35348');sky.addColorStop(.72,'#ffb961');sky.addColorStop(1,'#642938');
+}
 const ink='#1a1826';
 function draw(now){
   const width=innerWidth<600?560:960;
@@ -170,6 +178,9 @@ function frame(now){
     requestAnimationFrame(frame);
   } catch {fail()}
 }
-reset();requestAnimationFrame(frame);
+try {initGraphics()} catch {fail(true)}
+if(mode!=='error'){
+  reset();requestAnimationFrame(frame);
+}
 </script>
 </html>
