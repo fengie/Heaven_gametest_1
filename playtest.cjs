@@ -1,0 +1,65 @@
+// Optional browser acceptance for a standalone build. Runtime needs no dependencies.
+const {chromium} = require('playwright');
+const {pathToFileURL} = require('node:url');
+const assert = require('node:assert/strict');
+const {resolve} = require('node:path');
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const file = pathToFileURL(resolve(process.argv[2] || 'EmberRun.html')).href;
+    console.log('Chromium',browser.version(),process.platform);
+    for (const mobile of [false,true]) {
+      const page = await browser.newPage({viewport:mobile?{width:390,height:760}:{width:1220,height:790},
+        hasTouch:mobile, colorScheme:mobile?'light':'dark',offline:true});
+      const errors=[];
+      page.on('pageerror',error=>errors.push(error.message));
+      page.on('request',request=>{if(request.url()!==file) errors.push('external request')});
+      await page.addInitScript(()=>{
+        let pending, time=0;
+        window.requestAnimationFrame=fn=>{pending=fn};
+        window.framesFor=n=>{for(let i=0;i<n;i++)pending(time+=1000/60)};
+      });
+      await page.goto(file);
+      const wait = n=>page.evaluate(n=>window.framesFor(n),n);
+      const hit = ()=>mobile?page.locator('canvas').tap():page.keyboard.press('Space');
+      const status = ()=>page.locator('#status').innerText();
+      await wait(1);
+      if(process.env.PREVIEW) await page.screenshot({path:mobile?'phone.png':'desktop.png'});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await hit();await wait(1);await wait(105);
+      assert.match(await status(),/Missed/);
+      await hit();await wait(1);
+      await page.keyboard.press('p');await wait(60);
+      assert.equal(await status(),'Paused');
+      await page.keyboard.press('p');await wait(1);
+      let tick=0;
+      for(const next of [59,135,204,282,347,417,504]){
+        await wait(next-tick);tick=next;
+        await hit();
+      }
+      await wait(563-tick);
+      assert.match(await status(),/Bell reached/);
+      assert.equal(await page.locator('#count').innerText(),'8 / 8');
+      await page.keyboard.press('r');await wait(1);
+      assert.equal(await page.locator('#count').innerText(),'1 / 8');
+      await page.locator('#reset').click();
+      await page.keyboard.press('Space');
+      assert.match(await status(),/gold edge/);
+      await page.locator('#pause').click();
+      await page.keyboard.press('Space');
+      assert.match(await status(),/gold edge/);
+      assert.deepEqual(errors,[]);
+      console.log(mobile?'Touch':'Keyboard','PASS fall, retry, pause, finish, reset');
+      await page.close();
+    }
+    const realtime = await browser.newPage({offline:true});
+    await realtime.goto(file);
+    await realtime.locator('#action').click();
+    await realtime.getByText(/Missed the roof/).waitFor({timeout:6000});
+    await realtime.keyboard.press('Space');
+    await realtime.keyboard.press('Space');
+    await realtime.waitForFunction(()=>player.y < 320, null, {timeout:2000});
+    console.log('PASS real-time fall, retry and jump');
+  } finally { await browser.close() }
+})().catch(e=>{console.error(e);process.exitCode=1});
