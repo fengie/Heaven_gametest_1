@@ -61,5 +61,22 @@ const {resolve} = require('node:path');
     await realtime.keyboard.press('Space');
     await realtime.waitForFunction(()=>player.y < 320, null, {timeout:2000});
     console.log('PASS real-time fall, retry and jump');
+    const revision = process.argv[3];
+    if (revision) {
+      assert.match(revision, /^[0-9a-f]{40}$/);
+      const fs = require('node:fs');
+      const receipt = {
+        revision, engine:'Chromium Canvas 2D', engineVersion:browser.version(),
+        platform:process.platform+' '+process.arch,
+        scenario:'Offline keyboard and simulated touch with controlled animation frames',
+        expected:'Fall, retry, pause, finish all eight roofs and reset in each mode',
+        observed:'Both modes passed. Real-time fall, retry and jump also passed.',
+        result:'pass',
+        evidence:'https://github.com/fengie/Heaven_gametest_1/blob/'+revision+'/playtest.cjs',
+        sha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(process.argv[2])).digest('hex')
+      };
+      for (const key of require('./contracts/playtest-v1.json').required) assert.ok(receipt[key],key);
+      fs.writeFileSync('playtest-receipt.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
+    }
   } finally { await browser.close() }
 })().catch(e=>{console.error(e);process.exitCode=1});

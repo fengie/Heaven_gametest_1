@@ -21,3 +21,11 @@ For browser acceptance, make Playwright 1.64.1 and its matching Chromium availab
 The browser trial starts a run, misses the first roof, retries, pauses, resumes and jumps at ticks 59, 135, 204, 282, 347, 417 and 504. Expect roof 8 and the bell message by tick 563. Check reset and repeat with simulated touch. A separate real-time trial checks falling, retry and jumping. Use the [receipt format](contracts/playtest-v1.json) with exact revision and browser version. Test failures, skipped checks and device limitations belong in the release evidence.
 
 Keep earlier releases for rollback. To revert locally, close the tab and open the previous file. There is no persistent save state.
+
+## Keeping the download current
+
+[Offline playtest](https://github.com/fengie/Heaven_gametest_1/actions/workflows/playtest.yml) checks pull requests and main. Install test tools with `npm ci --ignore-scripts` and `npx playwright install chromium`. Run the commands above from a clean checkout.
+
+Only a passing main run can publish. The separate publisher downloads the exact [workflow artifact](https://docs.github.com/en/actions/tutorials/store-and-share-data), checks the revision and hashes, then compares all three anonymous downloads against the tested files. It never executes the game. The browser job follows [Playwright CI guidance](https://playwright.dev/docs/ci). Simulated touch does not establish physical device compatibility.
+
+If the latest receipt revision differs from main, check the current run before using the build. For a transient failure rerun the workflow on current main. Existing tags are never overwritten. If published bytes differ, use the last verified version and ship a corrected main commit.
