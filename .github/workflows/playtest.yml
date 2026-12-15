@@ -17,9 +17,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
+          package-manager-cache: false
       - run: python3 -B verify.py && node test.cjs
       - run: npm ci --ignore-scripts && ./node_modules/.bin/playwright install --with-deps chromium
       - name: Build and exercise the standalone file
@@ -72,7 +73,7 @@ jobs:
           }
           current
           if ! gh release view "$tag" >/dev/null 2>lookup.log; then
-            grep -qi 'release not found' lookup.log || { cat lookup.log; exit 1; }
+            grep -Fxq 'release not found' lookup.log || { cat lookup.log >&2; exit 1; }
             current
             gh release create "$tag" --target "$GITHUB_SHA" --latest \
               --title "Ember Run · ${GITHUB_SHA:0:8}" \
