@@ -29,6 +29,11 @@ const {resolve} = require('node:path');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await hit();await wait(1);await wait(105);
       assert.match(await status(),/Missed/);
+      assert.match(await status(),/roof 1.*gold edge/);
+      for(const [tick,hint] of [[40,/jump later/i],[71,/jump earlier/i]]){
+        await hit();await wait(1+tick);await hit();await wait(110);
+        assert.match(await status(),hint);
+      }
       await hit();await wait(1);
       await page.keyboard.press('p');await wait(60);
       assert.equal(await status(),'Paused');
@@ -50,7 +55,29 @@ const {resolve} = require('node:path');
       await page.keyboard.press('Space');
       assert.match(await status(),/gold edge/);
       assert.deepEqual(errors,[]);
-      console.log(mobile?'Touch':'Keyboard','PASS fall, retry, pause, finish, reset');
+      const logs=[];
+      page.on('console',msg=>{if(msg.type()==='error')logs.push(msg.text())});
+      await page.evaluate(()=>{
+        CanvasRenderingContext2D.prototype.fillRect=()=>{throw Error('private fixture')};
+      });
+      await wait(1);
+      const alert=page.getByRole('alert');
+      assert.match(await alert.innerText({timeout:2000}),/ERROR.*Reload/);
+      await page.keyboard.press('r');await hit();
+      assert.ok(await alert.isVisible());
+      for (const id of ['action','pause','reset']) assert.ok(await page.locator('#'+id).isDisabled());
+      assert.deepEqual(logs,['Ember Run: simulation or rendering unavailable']);
+      if(mobile) await page.getByRole('button',{name:'Reload'}).tap();
+      else {
+        await page.keyboard.press('Tab');
+        assert.equal(await page.evaluate(()=>document.activeElement.id),'reload');
+        await page.keyboard.press('Enter');
+      }
+      await page.waitForSelector('#action:visible',{timeout:3000});
+      await wait(1);await hit();await wait(106);
+      assert.match(await status(),/Missed/);
+      assert.deepEqual(errors,[]);
+      console.log(mobile?'Touch':'Keyboard','PASS jump hints, retry, pause, finish, reset, rendering fault and reload');
       await page.close();
     }
     const realtime = await browser.newPage({offline:true});
@@ -70,7 +97,7 @@ const {resolve} = require('node:path');
         platform:process.platform+' '+process.arch,
         scenario:'Offline keyboard and simulated touch with controlled animation frames',
         expected:'Fall, retry, pause, finish all eight roofs and reset in each mode',
-        observed:'Both modes passed. Real-time fall, retry and jump also passed.',
+        observed:'Both modes passed including missed jump guidance, rendering fault and offline reload. Real-time fall, retry and jump also passed.',
         result:'pass',
         evidence:'https://github.com/fengie/Heaven_gametest_1/blob/'+revision+'/playtest.cjs',
         sha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(process.argv[2])).digest('hex')
