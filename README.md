@@ -4,6 +4,8 @@
 
 Reach the bell on roof eight. Space or tap starts the run. Press again near each gold edge to jump. P pauses or resumes. R resets. An early press can queue for six simulation ticks. A late jump can still work four ticks after leaving the roof. Holding the button never repeats a jump.
 
+After a fall, the message names the roof you left and suggests when to jump next time. A failed game frame stops the run and shows an error. In the downloaded HTML file, press Tab then Enter or tap Reload to start fresh offline. If it keeps failing, download a fresh copy or open the previous release.
+
 ## Reproduce
 
 Open index.html alongside game.js for development. Run these checks using Python 3.11+ and Node 22 from a clean checkout.

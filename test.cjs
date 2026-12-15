@@ -28,7 +28,18 @@ for (const fps of [30, 60, 144]) {
 const miss=run();
 for (let i=0;i<120;i++) miss.step(false);
 assert.equal(miss.state,'fell');
+assert.equal(miss.miss,'walked');
+for (const [tick,reason] of [[12,'walked'],[40,'short'],[71,'late']]) {
+  const attempt=run();
+  for(let t=0;t<140;t++) attempt.step(t===tick);
+  assert.equal(attempt.state,'fell');
+  assert.equal(attempt.miss,reason);
+}
 const fresh=run();
+const secondRoof=run();
+for(let t=0;t<200;t++) secondRoof.step(t===59);
+assert.equal(secondRoof.roof,1);
+assert.equal(secondRoof.miss,'walked');
 assert.equal(fresh.step(true),true);
 assert.equal(fresh.step(true),false);
 while (!fresh.contact && fresh.tick<60) fresh.step(false);

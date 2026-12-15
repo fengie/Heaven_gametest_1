@@ -18,7 +18,7 @@ canvas{width:100%;display:block;margin:16px auto;touch-action:none;border-radius
 <main>
 <header><h1>Ember Run</h1><nav><b id="count">1 / 8</b><button id="pause" disabled>Pause</button><button id="reset">Restart</button></nav></header>
 <canvas width="960" height="480" aria-label="A rooftop run. Reach the bell on the eighth roof. Tap to jump."></canvas>
-<footer><span id="status" role="status">Reach the bell on the eighth roof.</span><button id="action">Start</button></footer>
+<footer><span id="status" role="status">Reach the bell on the eighth roof.</span><button id="action">Start</button><button id="reload" hidden>Reload</button></footer>
 <p><small>Space or tap to jump · P to pause · R to restart</small></p>
 <noscript>ERROR · Enable JavaScript to play.</noscript>
 </main>
@@ -32,7 +32,8 @@ function setMode(next) {
   el('pause').disabled = !['running','paused'].includes(mode);
   el('pause').textContent = mode==='paused'?'Resume':'Pause';
   el('action').textContent = {ready:'Start',running:'Jump',paused:'Resume',fell:'Retry',won:'Play again'}[mode];
-  el('status').textContent = {ready:'Reach the bell on the eighth roof.',running:'Jump near each gold edge.',paused:'Paused',fell:'Missed the roof. Try jumping closer to the edge.',won:'Bell reached! All eight roofs crossed.'}[mode];
+  const hint = {walked:'Press jump at the gold edge.',short:'Jump later, closer to the edge.',late:'Jump earlier, before leaving the edge.'};
+  el('status').textContent = {ready:'Reach the bell on the eighth roof.',running:'Jump near each gold edge.',paused:'Paused',fell:`Missed the roof ${player.roof+1} jump. ${hint[player.miss]}`,won:'Bell reached! All eight roofs crossed.'}[mode];
 }
 function reset(next='ready') {
   player=run(); press=false; previous=null;
@@ -51,23 +52,31 @@ function pause(){
   else if(mode==='running'){press=false;setMode('paused')}
 }
 function act(){
+  if(mode==='error')return;
   if(mode==='running')press=true;
   else if(mode==='paused')pause();
   else reset('running');
 }
 function fail(){
+  if(mode==='error')return;
   mode='error';
-  el('status').textContent='ERROR · Game interrupted. Reload the complete download.';
-  el('action').disabled=true;
+  el('status').setAttribute('role','alert');
+  el('status').textContent='ERROR · Run interrupted. Reload to restart. If it happens again, download a fresh copy.';
+  for(const id of ['pause','reset','action'])el(id).disabled=true;
+  el('action').hidden=true;
+  el('reload').hidden=false;
+  el('status').tabIndex=-1;
+  el('status').focus();
   console.error('Ember Run: simulation or rendering unavailable');
 }
+el('reload').onclick=()=>location.reload();
 window.addEventListener('error',fail);
 el('pause').onclick=()=>{pause();el('action').focus({preventScroll:true})};
 el('reset').onclick=()=>{reset();el('action').focus({preventScroll:true})};
 el('action').onclick=act;
-canvas.onpointerdown=e=>{if(e.isPrimary && e.button===0){e.preventDefault();document.activeElement.blur();act()}};
+canvas.onpointerdown=e=>{if(mode!=='error' && e.isPrimary && e.button===0){e.preventDefault();document.activeElement.blur();act()}};
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(mode==='error'||e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.code==='Space' && e.target.tagName==='BUTTON' && e.target!==el('action'))return;
   const handler={Space:act,ArrowUp:act,KeyP:pause,KeyR:()=>reset()}[e.code];
   if(handler){e.preventDefault();if(!e.repeat)handler()}
@@ -154,9 +163,12 @@ function draw(now){
   }
 }
 function frame(now){
-  if(mode==='running' && previous!=null)advance(Math.min(100,now-previous));
-  previous=now;draw(now);
-  requestAnimationFrame(frame);
+  if(mode==='error')return;
+  try {
+    if(mode==='running' && previous!=null)advance(Math.min(100,now-previous));
+    previous=now;draw(now);
+    requestAnimationFrame(frame);
+  } catch {fail()}
 }
 reset();requestAnimationFrame(frame);
 </script>
