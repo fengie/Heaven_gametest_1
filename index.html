@@ -27,6 +27,12 @@ canvas{width:100%;display:block;margin:16px auto;touch-action:none;border-radius
 const el = id => document.getElementById(id);
 const canvas = document.querySelector('canvas');
 let c, sky, player, mode, press, advance, previous, reduced;
+let framePending=false;
+function requestDraw(){
+  if(framePending||mode==='error')return;
+  framePending=true;
+  requestAnimationFrame(frame);
+}
 function setMode(next) {
   mode=next;
   el('pause').disabled = !['running','paused'].includes(mode);
@@ -34,6 +40,7 @@ function setMode(next) {
   el('action').textContent = {ready:'Start',running:'Jump',paused:'Resume',fell:'Retry',won:'Play again'}[mode];
   const hint = {walked:'Press jump at the gold edge.',short:'Jump later, closer to the edge.',late:'Jump earlier, before leaving the edge.'};
   el('status').textContent = {ready:'Reach the bell on the eighth roof.',running:'Jump near each gold edge.',paused:'Paused',fell:`Missed the roof ${player.roof+1} jump. ${hint[player.miss]}`,won:'Bell reached! All eight roofs crossed.'}[mode];
+  requestDraw();
 }
 function reset(next='ready') {
   player=run(); press=false; previous=null;
@@ -95,7 +102,10 @@ function poly(color,...p){
 }
 function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
 function initGraphics(){
-  reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  reduced=motion.matches;
+  motion.addEventListener('change',event=>{reduced=event.matches;requestDraw()});
+  window.addEventListener('resize',requestDraw);
   c=canvas.getContext('2d');
   if(!c)throw Error('Canvas unavailable');
   sky=c.createLinearGradient(0,0,0,480);
@@ -175,12 +185,14 @@ function frame(now){
   try {
     if(mode==='running' && previous!=null)advance(Math.min(100,now-previous));
     previous=now;draw(now);
-    requestAnimationFrame(frame);
+    // A fall or finish during advance is already visible in this frame.
+    framePending=false;
+    if(mode==='running')requestDraw();
   } catch {fail()}
 }
 try {initGraphics()} catch {fail(true)}
 if(mode!=='error'){
-  reset();requestAnimationFrame(frame);
+  reset();
 }
 </script>
 </html>
