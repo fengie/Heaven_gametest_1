@@ -1,0 +1,90 @@
+{
+  "format": "jump-v1",
+  "grace": 4,
+  "buffer": 6,
+  "cases": [
+    {
+      "id": "ledge-limit",
+      "first": -8,
+      "last": 16,
+      "grounded": [
+        -1
+      ],
+      "presses": [
+        4
+      ],
+      "launches": [
+        4
+      ]
+    },
+    {
+      "id": "ledge-expired",
+      "first": -8,
+      "last": 16,
+      "grounded": [
+        -1
+      ],
+      "presses": [
+        5
+      ],
+      "launches": []
+    },
+    {
+      "id": "landing-limit",
+      "first": -8,
+      "last": 16,
+      "grounded": [
+        0
+      ],
+      "presses": [
+        -6
+      ],
+      "launches": [
+        0
+      ]
+    },
+    {
+      "id": "landing-expired",
+      "first": -8,
+      "last": 16,
+      "grounded": [
+        0
+      ],
+      "presses": [
+        -7
+      ],
+      "launches": []
+    },
+    {
+      "id": "held-through-landing",
+      "first": -8,
+      "last": 16,
+      "grounded": [
+        0,
+        16
+      ],
+      "presses": [
+        0
+      ],
+      "launches": [
+        0
+      ]
+    },
+    {
+      "id": "no-grace-after-jump",
+      "first": -8,
+      "last": 16,
+      "grounded": [
+        0,
+        16
+      ],
+      "presses": [
+        0,
+        1
+      ],
+      "launches": [
+        0
+      ]
+    }
+  ]
+}
