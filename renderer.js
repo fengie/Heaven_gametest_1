@@ -10,15 +10,23 @@
     uniform vec3 eye, right, up, forward;
     uniform vec2 lens;
     uniform float pass;
+    uniform vec4 walker;
+    uniform float stride;
     varying vec4 tint;
     varying vec3 world;
     void main(){
       world=point;
+      if(pass==3.){
+        vec2 p=point.xz;
+        if(point.y<.65) p.y+=sign(p.x)*stride*.22;
+        world.xz=walker.xy+vec2(dot(p,walker.zw),dot(p,vec2(-walker.w,walker.z)));
+        world.y+=abs(stride)*.06;
+      }
       tint=pigment;
       if(pass==0.){
         gl_Position=vec4(point.xy,0.99999,1.);
       }else{
-        vec3 d=vec3(point.x,point.y*sign(pass),point.z)-eye;
+        vec3 d=vec3(world.x,world.y*sign(pass),world.z)-eye;
         float z=dot(d,forward);
         gl_Position=vec4(vec2(dot(d,right),dot(d,up))*lens,z*1.001-.4002,z);
         gl_PointSize=clamp(5.*lens.y*360./max(1.,z)*pigment.a,2.,180.);
@@ -75,7 +83,7 @@
     }`
 
   const stalls=[[-10,-3.6],[0,0],[10,-3.6]]
-  function model(view,facade){
+  function model(view,facade,stations){
     const mesh=[], lights=[]
     let seed=7319
     function random(){seed=seed*16807%2147483647; return seed/2147483647}
@@ -162,6 +170,21 @@
         w*=.78
       }
     }
+    if(view==='walker'){
+      for(const side of sides){
+        box(side*.2,.36,0,.31,.58,.35,ink)
+        drum(side*.51,.84,0,.2,.68,paper,.16,.35)
+        drum(side*.51,.87,0,.21,.11,gold)
+      }
+      drum(0,.61,0,.55,1.04,0x398d99,.37,.42)
+      drum(0,1.08,0,.51,.17,red,.5,.5)
+      drum(0,1.62,0,.32,.57,0xffc98b,.34,.5)
+      drum(0,2,0,.4,.33,ink,.29)
+      drum(0,2.31,0,.15,.27,ink,.2)
+      drum(0,2.31,0,.19,.08,gold,.18,1)
+      for(const side of sides) box(side*.13,1.9,.32,.07,.08,.05,ink)
+      return [new Float32Array(mesh)]
+    }
     for(let i=0;i<75;i++){
       const a=i*2.4,r=64+random()*63,x=r*sin(a),z=r*cos(a)
       const h=(12+random()*43)*(.42+.58*Math.min(1,Math.abs(x)/36))
@@ -169,7 +192,33 @@
       drum(x,0,z,w,h,0x387083,w*.29,0,7,.84,w*.36)
       drum(x+w*.36,h,z,w*.29,w*.25,0x568393,0,0,7,.84,w*.12)
     }
-    if(view==='lake'){
+    if(view==='court'){
+      drum(1,-8,0,8,7.9,0x3c5865,11,0,12,.8)
+      box(1,-.49,0,24,1,16,0x596476)
+      for(let i=-5;i<=6;i++)for(let j=-4;j<4;j++)
+        box(2*i,.02,j*2+1,1.97,.06,1.97,random()<.55?stone:0x92aaa9)
+      for(const x of [-8,0,9]) hall(x,0,-10,4.3,x===0?3:1)
+      for(const x of [-14,14]) for(const z of [-8,-5,5,8]) pine(x,-1,z,1+random()*.5)
+      for(let i=0;i<14;i++)box(-11-i*.52,0,0,.49,.18,3.6,wood)
+      for(const side of sides){
+        box(-14.3,.72,side*1.82,7,.14,.15,gold)
+        for(const x of [-17.4,-14.3,-11.2]){
+          drum(x,0,side*1.82,.14,1,red)
+          lamp(x,1.35,side*1.82,.5)
+        }
+        for(const x of [-10,11]) lamp(x,2,side*7,.9)
+      }
+      for(const [action,x,z] of stations){
+        if(action==='Field')continue
+        drum(x,.06,z,1.46,.05,gold,1.46,.6,24)
+        drum(x,.12,z,1.33,.04,jade,1.33,0,24)
+        box(x,.64,z-1.6,2.5,1,1,wood)
+        box(x,1.19,z-1.6,2.8,.13,1.12,gold)
+        for(const s of sides) lamp(x+s,1.61,z-1.6,.51)
+      }
+      for(let i=0;i<3;i++)ring(-16,1.5,-1,1.25+i*.16,.07,gold,1)
+      for(let i=0;i<5;i++)hall(-24+i*11,0,-25,5,2)
+    }else if(view==='lake'){
       for(const [x,y,z,w,l] of [[0,4,0,11,3],[-19,8,4,5,2],[19,8,4,5,2],[-10,3,6,3,1],[10,3,6,3,1]]){
         drum(x,0,z,w*1.14,y,0x37495a,.78*w,0,9,.82)
         box(x,y,z,1.57*w,.66,1.2*w,stone)
@@ -324,7 +373,8 @@
     const point=gl.getAttribLocation(program,'point'), pigment=gl.getAttribLocation(program,'pigment')
     gl.enableVertexAttribArray(point)
     gl.enableVertexAttribArray(pigment)
-    const buffers=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer()]
+    const buffers=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer(),gl.createBuffer()]
+    const walker=uniform('walker'), stride=uniform('stride')
     const counts=[]
     function upload(i,array){
       gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i])
@@ -340,17 +390,18 @@
       gl.drawArrays(i===1?gl.POINTS:gl.TRIANGLES,0,counts[i])
     }
     let previous
-    return function render({view,facade,item,angle,hour,zoom}){
+    return function render({view,facade,item,angle,hour,zoom,player,stations}){
       const key=view==='gate'?view+facade:view
       if(previous!==key){
-        model(view,facade).forEach((array,i)=>upload(i,array))
+        model(view,facade,stations).forEach((array,i)=>upload(i,array))
+        if(view==='court'&&!counts[3])upload(3,model('walker')[0])
         previous=key
       }
       const aspect=canvas.width/canvas.height
-      const [x,z]=view==='exhibit'?stalls[item]:[0,0]
-      const [focus,distance,pitch]=view==='gate'?[5.7,23,.103]:view==='lake'?[11.8,55,.12]:[3.14,8,.33]
+      const [x,z]=view==='exhibit'?stalls[item]:view==='court'?[-2,0]:[0,0]
+      const [focus,distance,pitch]=view==='court'?[0,32,.84]:view==='gate'?[5.7,23,.103]:view==='lake'?[11.8,55,.12]:[3.14,8,.33]
       const a=angle*PI/180, c=cos(a), s=sin(a), u=sin(pitch), v=cos(pitch)
-      const f=(view==='exhibit'?1.2:2.25)*Math.min(1,aspect/1.42)*zoom
+      const f=view==='court'?Math.min(2.55,aspect*1.65):(view==='exhibit'?1.2:2.25)*Math.min(1,aspect/1.42)*zoom
       gl.viewport(0,0,canvas.width,canvas.height)
       gl.uniform3f(eye,x+s*v*distance,focus+u*distance,z+c*v*distance)
       gl.uniform3f(right,c,0,-s)
@@ -365,6 +416,11 @@
       gl.enable(gl.DEPTH_TEST)
       if(view==='lake')draw(0,-1)
       draw(0,1)
+      if(view==='court'){
+        gl.uniform4f(walker,player.x,player.z,player.dz,player.dx)
+        gl.uniform1f(stride,player.stride)
+        draw(3,3)
+      }
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.SRC_ALPHA,gl.ONE)
       gl.depthMask(false)
@@ -372,6 +428,10 @@
       gl.depthMask(true)
       gl.disable(gl.BLEND)
       if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR) throw Error('WebGL drawing failed')
+      if(view==='court')return (px,pz)=>{
+        const depth=distance-pz*v
+        return [50+50*(px-x)*f/aspect/depth,50+50*pz*u*f/depth]
+      }
     }
   }
 })()

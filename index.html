@@ -17,17 +17,29 @@ button:hover{background:#324951}button:focus-visible{outline:3px solid #fff;outl
 aside{position:absolute;bottom:0;padding:38px 3vw 15px;width:100%;background:linear-gradient(transparent,#08161aee);pointer-events:none}
 [hidden]{display:none}#error{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;padding:20px;background:#101d26;z-index:2}#error[hidden]{display:none}
 @media(max-width:700px){header,footer{padding:9px 12px}button{padding:8px;font-size:13px}b{font-size:18px}aside{font-size:13px}nav,section{gap:5px}}
+#stations{position:absolute;inset:0;pointer-events:none}
+#stations button{position:absolute;transform:translate(-50%,-115%);padding:5px 9px;min-height:30px;font-size:13px;pointer-events:auto;box-shadow:0 2px 8px #08161a55}
+#stations button.target{background:#ffda92;color:#19252a;border-color:white}
+#stations button:after{content:"";position:absolute;bottom:-6px;left:calc(50% - 5px);border:5px solid transparent;border-bottom:0;border-top-color:inherit}
+#journal{flex:1;min-width:200px}#stats{color:#ffdc98;font-size:13px}
+#duty{background:linear-gradient(90deg,#f4d38a var(--charge,0%),#203945 0);font-weight:600;touch-action:none;user-select:none}
+#duty:active{color:white;text-shadow:0 1px 3px #111}
+#duty:disabled{opacity:.7;cursor:default}
+@media(max-width:700px){#stations button{font-size:11px;padding:3px;min-height:25px}#journal{font-size:13px}#stats{font-size:12px}}
 </style>
 <header><b>Jinglianshan 3D</b><nav aria-label="Travel">
-<button id="gate">Gate</button><button id="browse">Browse</button><button id="lake">Lake</button><button id="light">Dusk</button></nav></header>
+<button id="court">High Court</button><button id="gate">Gate</button><button id="browse">Browse</button><button id="lake">Lake</button><button id="light">Dusk</button></nav></header>
 <main>
 <canvas aria-label="Kunlun gallery. Drag to orbit or use Rotate."></canvas>
+<div id="stations" hidden></div>
 <aside aria-live="polite"><small id="region"></small><h1 id="title"></h1><span id="detail"></span></aside>
 </main>
 <footer>
 <section id="entrance"><button id="change">Change gate · E</button><button class="primary" id="open">Browse 3 exhibits</button></section>
 <section id="items" aria-label="River market" hidden><button>Fruit Cart</button><button>Steam Tower</button><button>Spice Bins</button></section>
-<section><button id="turn">Rotate 45°</button><button id="closer" aria-label="Zoom in">＋</button><button id="farther" aria-label="Zoom out">−</button>
+<div id="journal" hidden><small id="stats"></small><div id="task" role="status"></div></div>
+<button id="duty" hidden></button>
+<section id="camera"><button id="turn">Rotate 45°</button><button id="closer" aria-label="Zoom in">＋</button><button id="farther" aria-label="Zoom out">−</button>
 <button class="primary" id="visit" hidden>Visit exhibit</button><button id="next" hidden>Next exhibit</button><button id="back" hidden>Back to gate · K</button></section>
 </footer>
 <div id="error" role="alert" hidden><p>Unable to draw Kunlun. Enable WebGL in a supported browser and retry.</p><button onclick="location.reload()">Reload</button></div>

@@ -77,6 +77,35 @@ const url=pathToFileURL(file).href;
     const observed=[facade,await title(),parseInt(angle),time.toLowerCase(),detail.includes('Exhibit 2 of 3')?'exhibit':'unknown'].join(' / ');
     const expected='Gallery / Steam Tower / 45 / dusk / exhibit';
     assert.equal(observed,expected);
+    await click('court');
+    const station=async name=>{
+      await page.locator('#stations').getByText(name,{exact:true}).click({timeout:4000});
+      await page.waitForFunction(n=>document.querySelector('#duty').textContent==='Hold Q · '+n,name,{timeout:12000});
+    };
+    const use=async text=>{
+      await page.keyboard.down('q');
+      try{
+        await page.waitForFunction(t=>document.querySelector('#task').textContent.startsWith(t),text,{timeout:6500});
+      }finally{await page.keyboard.up('q')}
+    };
+    const balance=()=>page.locator('#stats').textContent();
+    const courtStart=await picture();
+    await station('Report');await use('No proof');
+    await station('Hunt +9');await use('Hunt accepted');
+    assert.notEqual(await picture(),courtStart);
+    await station('Trial');
+    await page.keyboard.down('q');await page.keyboard.up('q');
+    await page.waitForTimeout(4100);
+    assert.match(await page.locator('#task').textContent(),/Resolve the trial/);
+    await use('Proof secured');
+    await station('Report');await use('Earned 9');
+    assert.match(await balance(),/^9 pts/);
+    await station('Herb · 7');await use('Herb acquired');
+    await station('Practice');await use('Practice complete');
+    assert.match(await balance(),/^2 pts · 0 herb · Practice 1/);
+    await page.reload();await click('court');
+    await page.waitForFunction(()=>document.querySelector('#stats').textContent.startsWith('2 pts · 0 herb · Practice 1'));
+    await click('gate');
     await page.setViewportSize({width:360,height:680});
     await click('browse');
     for(const name of ['Fruit Cart','Spice Bins']){
@@ -84,6 +113,12 @@ const url=pathToFileURL(file).href;
       assert.equal(await title(),name);await picture();
     }
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await click('court');
+    await page.waitForFunction(()=>document.querySelector('#stations button').style.left);
+    assert(await page.evaluate(()=>[...document.querySelectorAll('#stations button')].every(b=>{
+      const r=b.getBoundingClientRect();
+      return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b && r.left>=0 && r.right<=innerWidth;
+    })),'Court targets overlap or extend outside the viewport');
     await page.evaluate(()=>document.querySelector('canvas').dispatchEvent(new Event('webglcontextlost')));
     await page.getByRole('button',{name:'Reload'}).click();
     await page.waitForSelector('#title:not(:empty)');
