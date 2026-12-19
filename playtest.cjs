@@ -17,6 +17,15 @@ const url=pathToFileURL(file).href;
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('request',r=>{if(r.url()!==url)errors.push('external request')});
+    await page.addInitScript(()=>{
+      const gl=WebGLRenderingContext.prototype;
+      const upload=gl.bufferData;
+      window.meshUploads=0;
+      gl.bufferData=function(...args){
+        if(args[0]===this.ARRAY_BUFFER)window.meshUploads++;
+        return upload.apply(this,args);
+      };
+    });
     await page.goto(url);
     const click=id=>page.locator('#'+id).click({timeout:4000});
     const title=()=>page.locator('#title').innerText();
@@ -48,9 +57,18 @@ const url=pathToFileURL(file).href;
     await click('light');assert.notEqual(await picture(),day);
     await click('visit');
     const selected=await picture();
-    await click('next');assert.equal(await title(),'Spice Bins');
-    await click('next');assert.equal(await title(),'Fruit Cart');
+    const uploads=()=>page.evaluate(()=>window.meshUploads);
+    const baseline=await uploads();
+    assert(baseline>0);
+    const stops=new Set([selected]);
+    for(const name of ['Spice Bins','Fruit Cart']){
+      await click('next');assert.equal(await title(),name);
+      stops.add(await picture());
+      assert.equal(await uploads(),baseline,'Changing focus rebuilt the market');
+    }
+    assert.equal(stops.size,3);
     await click('next');assert.equal(await picture(),selected);
+    assert.equal(await uploads(),baseline);
     await click('lake');assert.notEqual(await picture(),selected);
     await page.keyboard.press('k');assert.equal(await title(),facade);
     await click('open');await click('visit');assert.equal(await picture(),selected);
