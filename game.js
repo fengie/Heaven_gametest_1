@@ -9,6 +9,7 @@ function step(s, action, value) {
     case 'lake': s.view='lake'; s.browsing=false; break;
     case 'open': case 'browse': s.view='exhibit'; s.browsing=true; break;
     case 'visit': if(s.browsing) s.browsing=false; break;
+    case 'next': if(s.view==='exhibit'&&!s.browsing) s.item=(s.item+1)%exhibits.length; break;
     case 'change': if(s.view==='gate') s.facade=1-s.facade; break;
     case 'select': if(s.browsing && Number.isInteger(value) && exhibits[value]) s.item=value; break;
     case 'light': s.hour=12-s.hour; break;
@@ -41,7 +42,8 @@ else {
         canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
       }
       const angle=s.view==='exhibit'?s.angle:s.orbit;
-      render({...s,angle,zoom:s.browsing?s.zoom*.86:s.zoom});
+      const framing=s.browsing ? .72 : s.view==='exhibit' ? 1.17 : 1;
+      render({...s,angle,zoom:s.zoom*framing});
       $('region').textContent=['Kunlun',s.hour?'Noon':'Night',Math.round(angle)+'°'].join('  ·  ');
     }catch{fail()}
   }
@@ -52,6 +54,7 @@ else {
     const gate=s.view==='gate',lake=s.view==='lake';
     $('entrance').hidden=!gate;$('back').hidden=gate;
     $('items').hidden=$('visit').hidden=!s.browsing;
+    $('next').hidden=s.view!=='exhibit'||s.browsing;
     $('title').textContent=gate?(s.facade?'Gallery':'Portal'):lake?'Moon Gate Lake':exhibits[s.item];
     $('detail').textContent=gate?'Change the entrance or explore the river market.':lake?'Return to the gate to revisit your selection.':
       (s.browsing?'River market · Preview ':'River market · Exhibit ')+(s.item+1)+' of 3';
@@ -59,7 +62,7 @@ else {
     Array.from($('items').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===s.item)));
     for(const id of ['gate','lake','browse']) $(id).setAttribute('aria-pressed',String(id==='browse'?s.browsing:id===s.view));
     if(action==='open'||action==='browse') $('items').children[s.item].focus();
-    if(action==='visit') $('back').focus();
+    if(action==='visit') $('next').focus();
     if(action==='back') $('open').focus();
   }
   for(const b of document.querySelectorAll('nav button,footer button')) {

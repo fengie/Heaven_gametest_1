@@ -9,6 +9,9 @@ for(const item of [0,1,2]){
     step(s,'light');step(s,'visit');
     const expected={view:'exhibit',item,facade:1,hour:0,angle:turns*45%360,orbit:0,zoom:1,browsing:false};
     assert.deepEqual(s,expected);
+    for(let i=1;i<=3;i++){
+      step(s,'next');assert.equal(s.item,(item+i)%3);
+    }
     for(let n=0;n<50;n++){
       for(const key of ['lake','turn','change','closer','back','open','visit'])step(s,key);
       assert.deepEqual(s,expected);
