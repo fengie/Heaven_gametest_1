@@ -198,7 +198,8 @@
       for(let i=-5;i<=6;i++)for(let j=-4;j<4;j++)
         box(2*i,.02,j*2+1,1.97,.06,1.97,random()<.55?stone:0x92aaa9)
       for(const x of [-8,0,9]) hall(x,0,-10,4.3,x===0?3:1)
-      for(const x of [-14,14]) for(const z of [-8,-5,5,8]) pine(x,-1,z,1+random()*.5)
+      // Keep the near crowns below the bridge in the pitched court view.
+      for(const x of [-14,14]) for(const z of [-8,-5,9,12]) pine(x,-1,z,1+random()*.5)
       for(let i=0;i<14;i++)box(-11-i*.52,0,0,.49,.18,3.6,wood)
       for(const side of sides){
         box(-14.3,.72,side*1.82,7,.14,.15,gold)

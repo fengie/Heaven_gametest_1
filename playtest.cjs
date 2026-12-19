@@ -27,6 +27,40 @@ const url=pathToFileURL(file).href;
       };
     });
     await page.goto(url);
+    // Replay the same walker with and without scene depth on a separate canvas.
+    const visibility=await page.evaluate(()=>{
+      const results=[];
+      for(const [width,height] of [[640,360],[360,480]]){
+        const canvas=document.createElement('canvas');
+        canvas.width=width;canvas.height=height;
+        const render=window.makeScene(canvas),gl=canvas.getContext('webgl');
+        const pass=gl.getUniformLocation(gl.getParameter(gl.CURRENT_PROGRAM),'pass');
+        const draw=gl.drawArrays.bind(gl),pixels=new Uint8Array(width*height*4);
+        function silhouette(args,mask){
+          gl.clearColor(0,0,0,1);
+          gl.clear(gl.COLOR_BUFFER_BIT|mask);
+          draw(...args);
+          gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+          let count=0;
+          for(let i=0;i<pixels.length;i+=4)if(pixels[i]||pixels[i+1]||pixels[i+2])count++;
+          return count;
+        }
+        let sample;
+        gl.drawArrays=(...args)=>{
+          if(gl.getUniform(gl.getParameter(gl.CURRENT_PROGRAM),pass)!==3)return draw(...args);
+          sample=[silhouette(args,0),silhouette(args,gl.DEPTH_BUFFER_BIT)];
+        };
+        for(const [x,z] of [[-10,0],[-12,0],[-14,0],[-16,0],[10,-5],[0,3]]){
+          sample=null;
+          render({view:'court',stations,angle:0,hour:12,player:{x,z,dx:-1,dz:0,stride:0}});
+          results.push([width,x,z,...sample]);
+        }
+      }
+      return results;
+    });
+    console.log('Walker pixels [width,x,z,visible,total]',JSON.stringify(visibility));
+    for(const [width,x,z,visible,total] of visibility)
+      assert(total>15&&visible>=.85*total,`Walker hidden at ${x},${z} width ${width}`);
     const click=id=>page.locator('#'+id).click({timeout:4000});
     const title=()=>page.locator('#title').innerText();
     const picture=async()=>{
