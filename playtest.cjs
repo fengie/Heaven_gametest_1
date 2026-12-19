@@ -35,6 +35,16 @@ const url=pathToFileURL(file).href;
     const before=await picture();
     await click('turn');assert.notEqual(await picture(),before);
     const day=await picture();
+    const phases=new Set([day]);
+    for(const phase of ['Dusk','Night','Dawn','Noon']){
+      assert.equal(await page.locator('#light').innerText(),phase);
+      await page.keyboard.press('t');
+      const image=await picture();
+      assert((await page.locator('#region').innerText()).includes(phase));
+      if(phase==='Noon')assert.equal(image,day);
+      phases.add(image);
+    }
+    assert.equal(phases.size,4);
     await click('light');assert.notEqual(await picture(),day);
     await click('visit');
     const selected=await picture();
@@ -47,7 +57,7 @@ const url=pathToFileURL(file).href;
     const [,time,angle]= (await page.locator('#region').textContent()).split('·').map(x=>x.trim());
     const detail=await page.locator('#detail').textContent();
     const observed=[facade,await title(),parseInt(angle),time.toLowerCase(),detail.includes('Exhibit 2 of 3')?'exhibit':'unknown'].join(' / ');
-    const expected='Gallery / Steam Tower / 45 / night / exhibit';
+    const expected='Gallery / Steam Tower / 45 / dusk / exhibit';
     assert.equal(observed,expected);
     await page.setViewportSize({width:360,height:680});
     await click('browse');
@@ -62,7 +72,7 @@ const url=pathToFileURL(file).href;
     assert.equal(await title(),'Portal');await picture();
     assert.deepEqual(errors,[]);
     const receipt={revision,engine:'WebGL',engineVersion:browser.version(),platform:process.platform,
-      scenario:'gallery-v1',expected,observed,result:'pass',sha256:hash(bytes),
+      scenario:'gallery-v2',expected,observed,result:'pass',sha256:hash(bytes),
       evidence:'https://github.com/fengie/jinglianshan_3d/blob/'+revision+'/playtest.cjs'};
     fs.writeFileSync('playtest-receipt.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
     console.log(receipt);

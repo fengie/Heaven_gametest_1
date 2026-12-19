@@ -1,5 +1,8 @@
 'use strict';
 const exhibits = ['Fruit Cart', 'Steam Tower', 'Spice Bins'];
+const hours=[12,17.55,0,6.42];
+const names=['Noon','Dusk','Night','Dawn'];
+const nextHour=hour=>hours[(hours.indexOf(hour)+1)%hours.length];
 function start() {
   return {view:'gate', facade:0, item:0, angle:0, hour:12, zoom:1, browsing:false, orbit:0};
 }
@@ -12,7 +15,7 @@ function step(s, action, value) {
     case 'next': if(s.view==='exhibit'&&!s.browsing) s.item=(s.item+1)%exhibits.length; break;
     case 'change': if(s.view==='gate') s.facade=1-s.facade; break;
     case 'select': if(s.browsing && Number.isInteger(value) && exhibits[value]) s.item=value; break;
-    case 'light': s.hour=12-s.hour; break;
+    case 'light': s.hour=nextHour(s.hour); break;
     case 'closer': case 'farther':
       s.zoom=Math.max(.7, Math.min(1.5,s.zoom+(action==='closer'?.1:-.1))); return;
     case 'turn': case 'drag': {
@@ -44,7 +47,7 @@ else {
       const angle=s.view==='exhibit'?s.angle:s.orbit;
       const framing=s.browsing ? .72 : s.view==='exhibit' ? 1.17 : 1;
       render({...s,angle,zoom:s.zoom*framing});
-      $('region').textContent=['Kunlun',s.hour?'Noon':'Night',Math.round(angle)+'°'].join('  ·  ');
+      $('region').textContent=['Kunlun',names[hours.indexOf(s.hour)],Math.round(angle)+'°'].join('  ·  ');
     }catch{fail()}
   }
   function update(action,value){
@@ -58,7 +61,7 @@ else {
     $('title').textContent=gate?(s.facade?'Gallery':'Portal'):lake?'Moon Gate Lake':exhibits[s.item];
     $('detail').textContent=gate?'Change the entrance or explore the river market.':lake?'Return to the gate to revisit your selection.':
       (s.browsing?'River market · Preview ':'River market · Exhibit ')+(s.item+1)+' of 3';
-    $('light').textContent=s.hour?'Night':'Noon';
+    $('light').textContent=names[hours.indexOf(nextHour(s.hour))];
     Array.from($('items').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===s.item)));
     for(const id of ['gate','lake','browse']) $(id).setAttribute('aria-pressed',String(id==='browse'?s.browsing:id===s.view));
     if(action==='open'||action==='browse') $('items').children[s.item].focus();

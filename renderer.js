@@ -31,27 +31,36 @@
     uniform vec3 eye, right, up, forward;
     uniform vec2 lens;
     uniform float pass, night;
+    uniform vec2 twilight;
     float hash(vec2 p){return fract(sin(dot(p,vec2(43.941,17.31)))*1328.51);}
     void main(){
       vec3 mist=mix(vec3(1.,.882,.734),vec3(.195,.286,.436),night);
       vec3 lake=mix(vec3(.08,.406,.47),vec3(.024,.078,.148),night);
+      float low=twilight.x+twilight.y;
+      mist=mix(mist,vec3(1.,.77,.51),twilight.x);
+      mist=mix(mist,vec3(1.,.87,.72),twilight.y);
       vec3 col;
       if(pass==0.){
         vec3 ray=normalize(forward+right*world.x/lens.x+up*world.y/lens.y);
         float h=abs(ray.y);
-        col=mix(mist,mix(vec3(.205,.615,.757),vec3(.025,.039,.122),night),smoothstep(0.,.46,h));
-        float sun=distance(vec3(ray.x,h,ray.z),normalize(vec3(-.45,.28,-1.)));
+        vec3 sky=mix(vec3(.205,.615,.757),vec3(.025,.039,.122),night);
+        sky=mix(sky,vec3(.36,.28,.51),twilight.x);
+        sky=mix(sky,vec3(.37,.54,.78),twilight.y);
+        col=mix(mist,sky,smoothstep(0.,.46,h));
+        float sun=distance(vec3(ray.x,h,ray.z),normalize(vec3(-.45+.9*twilight.y,.28-.19*low,-1.)));
         col+=vec3(1.,.77,.42)*(.43*exp(-6.*sun)+.65*(1.-smoothstep(.058,.06,sun)));
         vec2 grid=vec2(atan(ray.x,ray.z),ray.y)*160.;
         col+=night*step(.985,hash(floor(grid)))*(1.-smoothstep(.0,.22,length(fract(grid)-.5)));
         if(ray.y<0.) col=mix(col,lake,.34+min(.58,h));
       }else if(pass==2.){
         float l=max(0.,1.-2.*length(gl_PointCoord-.5));
-        gl_FragColor=vec4(tint.rgb,l*l*(.14+.55*night));
+        gl_FragColor=vec4(tint.rgb,l*l*(.14+.55*night+.21*low));
         return;
       }else{
         float d=distance(eye,world);
         col=mix(tint.rgb,tint.rgb*vec3(.26,.39,.61),night*(1.-tint.a));
+        col*=mix(vec3(1.),vec3(1.09,.77,.63),twilight.x*(1.-tint.a));
+        col*=mix(vec3(1.),vec3(.93,.88,.98),twilight.y*(1.-tint.a));
         col+=tint.a*vec3(.17,.1,.025);
         float fog=smoothstep(23.,147.,d)+.38*smoothstep(36.,70.,d)*exp(-.16*max(0.,world.y));
         col=mix(col,mist,min(.95,fog)*(1.-.55*tint.a));
@@ -312,6 +321,7 @@
     const uniform=name=>gl.getUniformLocation(program,name)
     const eye=uniform('eye'),right=uniform('right'),up=uniform('up'),forward=uniform('forward')
     const lens=uniform('lens'),pass=uniform('pass'),night=uniform('night')
+    const twilight=uniform('twilight')
     const point=gl.getAttribLocation(program,'point'), pigment=gl.getAttribLocation(program,'pigment')
     gl.enableVertexAttribArray(point)
     gl.enableVertexAttribArray(pigment)
@@ -348,6 +358,7 @@
       gl.uniform3f(forward,-s*v,-u,-c*v)
       gl.uniform2f(lens,f/aspect,f)
       gl.uniform1f(night,hour===0?1:0)
+      gl.uniform2f(twilight,hour===17.55?1:0,hour===6.42?1:0)
       gl.clear(gl.DEPTH_BUFFER_BIT)
       gl.disable(gl.DEPTH_TEST)
       draw(2,0)
