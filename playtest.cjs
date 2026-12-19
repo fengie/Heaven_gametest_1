@@ -40,7 +40,7 @@ const url=pathToFileURL(file).href;
       assert.equal(await page.locator('#light').innerText(),phase);
       await page.keyboard.press('t');
       const image=await picture();
-      assert((await page.locator('#region').innerText()).includes(phase));
+      assert.equal((await page.locator('#region').innerText()).split('·')[1].trim(),phase.toUpperCase());
       if(phase==='Noon')assert.equal(image,day);
       phases.add(image);
     }
