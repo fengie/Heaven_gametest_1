@@ -113,6 +113,18 @@ const url=pathToFileURL(file).href;
     await page.reload();await click('court');
     await page.waitForFunction(()=>document.querySelector('#stats').textContent.startsWith('2 pts · 0 herb · Practice 1'));
     checkpoints.push(await snapshot());
+    await station('Report');
+    await page.keyboard.down('s');
+    try{await page.waitForFunction(()=>document.querySelector('#duty').disabled)}
+    finally{await page.keyboard.up('s')}
+    const key='jinglianshan.highCourt.v1';
+    const saved=await page.evaluate(k=>localStorage.getItem(k),key);
+    await page.evaluate(k=>localStorage.setItem(k,'bad-record'),key);
+    await page.reload();await click('play');
+    await page.waitForFunction(()=>document.querySelector('#stats').textContent.includes('Session only'));
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'bad-record');
+    await page.evaluate(([k,record])=>localStorage.setItem(k,record),[key,saved]);
+    await page.reload();
     await click('gate');
     await page.setViewportSize({width:360,height:680});
     await click('browse');

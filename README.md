@@ -6,7 +6,15 @@ Change the entrance with E. Browse the river market, select a piece and rotate i
 
 The light button names the next setting. The scene label shows the current one. T cycles through dusk, night, dawn and noon. The gallery-v2 comparison uses dusk. The older gallery-v1 download used night.
 
-This is a small second interpretation of the Kunlun gallery. It tests whether the same choices survive different engines. It deliberately omits free movement, multiplayer, persistence and the rest of the catalogue. The scenery is original procedural geometry. The display redraws on input and resize, with a 1.6 million pixel ceiling.
+## High Court
+
+In builds with **Play High Court**, press G or choose Play. Click a station to walk there, or use WASD. Click the action in the footer or hold Q until it finishes. Moving away or losing focus interrupts the action.
+
+Take a hunt for 9 points or gather cloudwort for 5. Reach the west bridge and finish the trial at least six seconds after accepting the job. Return proof to Report. Spend 7 points on an herb and practice in the south. Press K for the gallery.
+
+Reopening the same file in the same browser can restore points, herbs, completed jobs and practice. Unfinished trips and proof end with the session. If the footer says **Session only**, new progress will be lost on reload. Moving the file, clearing browser data or leaving private browsing can also lose access to a save.
+
+This single-player build uses original procedural scenery with a 1.6 million pixel ceiling. The earlier gallery-only release lacks the court. Multiplayer, fighting a beast and the wider world are outside this build.
 
 ## Reproduce
 
