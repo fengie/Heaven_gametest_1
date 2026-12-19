@@ -112,10 +112,10 @@ else {
     $('duty').style.removeProperty('--charge');
   }
   function schedule(){if(!frame)frame=requestAnimationFrame(draw)}
-  function begin(){
+  function begin(keyboard){
     const station=near();
     if(!station||hold||keys.size||!$('error').hidden)return;
-    goal=null;hold={station,start:performance.now()};schedule();
+    goal=null;hold={station,start:performance.now(),keyboard};schedule();
   }
   function cancel(){if(hold){hold=null;$('duty').style.removeProperty('--charge');schedule()}}
   function finish(station,now){
@@ -160,9 +160,9 @@ else {
     $('task').textContent=(message?message+' ':'')+tip;
     $('stats').textContent=a.points+' pts · '+a.herbs+' herb · Practice '+a.practice+' · '+storage;
     $('duty').disabled=!station||!!goal;
-    $('duty').textContent=goal?'Walking…':station?'Hold Q · '+station[3]:'Click a station or walk with WASD';
+    $('duty').textContent=goal?'Walking…':hold?'Cancel · '+station[3]:station?station[3]+' · Click or hold Q':'Click a station or walk with WASD';
     labels.forEach((b,i)=>{
-      const [action,x,z]=stations[i],[left,top]=project(x,z);
+      const [action,x,z]=stations[i],[left,top]=project(x,z,2.85);
       b.style.left=left+'%';b.style.top=top+'%';
       b.classList.toggle('target',targets.includes(action));
     });
@@ -200,36 +200,36 @@ else {
     $('items').hidden=$('visit').hidden=!s.browsing;
     $('next').hidden=s.view!=='exhibit'||s.browsing;
     $('title').textContent=playing?'High Court':gate?(s.facade?'Gallery':'Portal'):lake?'Moon Gate Lake':exhibits[s.item];
-    $('detail').textContent=gate?'Change the entrance or explore the river market.':lake?'Return to the gate to revisit your selection.':
+    $('detail').textContent=gate?'Take a High Court job, cross the west bridge and earn your first practice.':lake?'Return to the gate to revisit your selection.':
       (s.browsing?'River market · Preview ':'River market · Exhibit ')+(s.item+1)+' of 3';
     $('light').textContent=names[hours.indexOf(nextHour(s.hour))];
     Array.from($('items').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===s.item)));
     for(const id of ['gate','lake','browse']) $(id).setAttribute('aria-pressed',String(id==='browse'?s.browsing:id===s.view));
     if(action==='open'||action==='browse') $('items').children[s.item].focus();
     if(action==='visit') $('next').focus();
-    if(action==='back') $('open').focus();
+    if(action==='back') $('play').focus();
   }
   for(const b of document.querySelectorAll('nav button,footer section button')) {
     b.onclick=()=>b.id?update(b.id):update('select',Array.from($('items').children).indexOf(b));
   }
+  $('play').onclick=()=>update('court');
   addEventListener('keydown',e=>{
     if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
     const key=e.key.toLowerCase();
     if(s.view==='court'){
       if(['w','a','s','d'].includes(key)){cancel();goal=null;message='';keys.add(key);schedule();return}
-      if(key==='q'){begin();return}
+      if(key==='q'){begin(true);return}
     }
     const action={g:'court',e:'change',k:'back',t:'light',escape:'back'}[key];
     if(action) update(action);
   });
   addEventListener('keyup',e=>{
     keys.delete(e.key.toLowerCase());
-    if(e.key.toLowerCase()==='q')cancel();
+    if(e.key.toLowerCase()==='q'&&hold?.keyboard)cancel();
   });
   addEventListener('blur',stop);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
-  $('duty').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);begin()};
-  $('duty').onlostpointercapture=cancel;
+  $('duty').onclick=()=>hold?cancel():begin(false);
   canvas.onpointerdown=e=>{if(s.view!=='court'){canvas.setPointerCapture(e.pointerId);pointer=e.clientX}};
   canvas.onlostpointercapture=()=>{pointer=null};
   canvas.onpointermove=e=>{

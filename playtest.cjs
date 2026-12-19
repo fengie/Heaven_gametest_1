@@ -77,10 +77,10 @@ const url=pathToFileURL(file).href;
     const observed=[facade,await title(),parseInt(angle),time.toLowerCase(),detail.includes('Exhibit 2 of 3')?'exhibit':'unknown'].join(' / ');
     const expected='Gallery / Steam Tower / 45 / dusk / exhibit';
     assert.equal(observed,expected);
-    await click('court');
+    await click('gate');await click('play');
     const station=async name=>{
       await page.locator('#stations').getByText(name,{exact:true}).click({timeout:4000});
-      await page.waitForFunction(n=>document.querySelector('#duty').textContent==='Hold Q · '+n,name,{timeout:12000});
+      await page.waitForFunction(n=>document.querySelector('#duty').textContent===n+' · Click or hold Q',name,{timeout:12000});
     };
     const use=async text=>{
       await page.keyboard.down('q');
@@ -89,22 +89,30 @@ const url=pathToFileURL(file).href;
       }finally{await page.keyboard.up('q')}
     };
     const balance=()=>page.locator('#stats').textContent();
+    const snapshot=async()=>(await balance()).split(' · ').slice(0,3).join(' / ');
+    const checkpoints=[];
     const courtStart=await picture();
-    await station('Report');await use('No proof');
-    await station('Hunt +9');await use('Hunt accepted');
+    await station('Report');await use('No proof');checkpoints.push(await snapshot());
+    await station('Hunt +9');await click('duty');
+    await page.waitForFunction(()=>document.querySelector('#task').textContent.startsWith('Hunt accepted'));
     assert.notEqual(await picture(),courtStart);
     await station('Trial');
     await page.keyboard.down('q');await page.keyboard.up('q');
     await page.waitForTimeout(4100);
     assert.match(await page.locator('#task').textContent(),/Resolve the trial/);
-    await use('Proof secured');
+    await click('duty');
+    await page.waitForFunction(()=>document.querySelector('#task').textContent.startsWith('Proof secured'));
     await station('Report');await use('Earned 9');
     assert.match(await balance(),/^9 pts/);
+    checkpoints.push(await snapshot());
     await station('Herb · 7');await use('Herb acquired');
+    checkpoints.push(await snapshot());
     await station('Practice');await use('Practice complete');
     assert.match(await balance(),/^2 pts · 0 herb · Practice 1/);
+    checkpoints.push(await snapshot());
     await page.reload();await click('court');
     await page.waitForFunction(()=>document.querySelector('#stats').textContent.startsWith('2 pts · 0 herb · Practice 1'));
+    checkpoints.push(await snapshot());
     await click('gate');
     await page.setViewportSize({width:360,height:680});
     await click('browse');
@@ -125,6 +133,7 @@ const url=pathToFileURL(file).href;
     assert.equal(await title(),'Portal');await picture();
     assert.deepEqual(errors,[]);
     const receipt={revision,engine:'WebGL',engineVersion:browser.version(),platform:process.platform,
+      highCourt:{scenario:'hunt-practice-reload-v1',checkpoints},
       scenario:'gallery-v2',expected,observed,result:'pass',sha256:hash(bytes),
       evidence:'https://github.com/fengie/jinglianshan_3d/blob/'+revision+'/playtest.cjs'};
     fs.writeFileSync('playtest-receipt.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});

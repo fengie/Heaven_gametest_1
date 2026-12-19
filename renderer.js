@@ -242,7 +242,7 @@
       for(let i=-8;i<=8;i++)for(let j=-7;j<=7;j++)
         box(i*2.32,0,j*2.36,2.29,.08,2.33,random()<.6?stone:0x95a5a8)
       for(const s of sides){
-        for(const z of [-12,-7,1,8,14]) pine(s*(14+random()*4),0,z,1+random())
+        for(const z of [-12,-7,1,8,14]) pine(s*((view==='exhibit'?20:14)+random()*4),0,z,1+random())
         for(const z of [-15,15]) hall(s*12,0,z,5,2)
         hall(0,0,s*32,8,3)
       }
@@ -428,9 +428,9 @@
       gl.depthMask(true)
       gl.disable(gl.BLEND)
       if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR) throw Error('WebGL drawing failed')
-      if(view==='court')return (px,pz)=>{
-        const depth=distance-pz*v
-        return [50+50*(px-x)*f/aspect/depth,50+50*pz*u*f/depth]
+      if(view==='court')return (px,pz,height)=>{
+        const depth=distance-pz*v-height*u
+        return [50+50*(px-x)*f/aspect/depth,50+50*(pz*u-height*v)*f/depth]
       }
     }
   }
