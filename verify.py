@@ -19,7 +19,7 @@ def read(name):
 
 
 pin = read(".heaven/toolbox-subscriptions.json")
-require(pin["repository"] == "fengie/Heaven_gametest_1", "Wrong repository identity")
+require(pin["repository"] == "fengie/jinglianshan_3d", "Wrong repository identity")
 require(pin["schema"] == "heaven-toolbox/child-subscription/v1", "Unknown subscription")
 require(re.fullmatch("[0-9a-f]{40}", pin["toolboxRevision"]), "Expected exact revision")
 require(pin["capabilities"] == [], "Review new capabilities before enrollment")

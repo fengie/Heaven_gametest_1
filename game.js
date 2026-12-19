@@ -1,67 +1,89 @@
 'use strict';
-// One edge can cause at most one launch. Ground contact precedes input.
-function jumpGate(grace = 4, buffer = 6) {
-  let grounded = false, expires = -Infinity, queued = -Infinity;
-  return (tick, contact, press) => {
-    if (grounded && !contact) expires = tick + grace;
-    grounded = contact;
-    if (press) queued = tick + buffer;
-    if (tick > queued || (!contact && tick > expires)) return false;
-    grounded = false;
-    queued = expires = -Infinity;
-    return true;
-  };
+const exhibits = ['Fruit Cart', 'Steam Tower', 'Spice Bins'];
+function start() {
+  return {view:'gate', facade:0, item:0, angle:0, hour:12, zoom:1, browsing:false, orbit:0};
 }
-
-const roofs = [[-140,340,344],[431,645,320],[745,920,348],[996,1230,300],
-  [1330,1490,334],[1576,1770,296],[1882,2120,324],[2214,2480,286]];
-function run() {
-  const launch = jumpGate();
-  let flight = 'walked';
-  const s = {x:80, y:344, vy:0, tick:0, roof:0, contact:true, state:'running'};
-  s.step = press => {
-    if (s.state !== 'running') return;
-    const jumped = launch(s.tick++, s.contact, press);
-    if (jumped) {
-      s.vy = -12;
-      flight = 'short';
-    } else if (press && !s.contact && flight === 'walked') {
-      flight = 'late';
+function step(s, action, value) {
+  switch(action) {
+    case 'gate': case 'back': s.view='gate'; s.browsing=false; break;
+    case 'lake': s.view='lake'; s.browsing=false; break;
+    case 'open': case 'browse': s.view='exhibit'; s.browsing=true; break;
+    case 'visit': if(s.browsing) s.browsing=false; break;
+    case 'next': if(s.view==='exhibit'&&!s.browsing) s.item=(s.item+1)%exhibits.length; break;
+    case 'change': if(s.view==='gate') s.facade=1-s.facade; break;
+    case 'select': if(s.browsing && Number.isInteger(value) && exhibits[value]) s.item=value; break;
+    case 'light': s.hour=12-s.hour; break;
+    case 'closer': case 'farther':
+      s.zoom=Math.max(.7, Math.min(1.5,s.zoom+(action==='closer'?.1:-.1))); return;
+    case 'turn': case 'drag': {
+      const key=s.view==='exhibit'?'angle':'orbit';
+      s[key]=((s[key]+(action==='turn'?45:value))%360+360)%360;
+      return;
     }
-    const prev = s.y;
-    s.x += 4;
-    s.vy = Math.round(s.vy * 5 + 3) / 5;
-    s.y = Math.round((s.y + s.vy) * 5) / 5;
-    s.contact = false;
-    for (const [i,[left,right,top]] of roofs.entries()) {
-      if (s.x >= left && s.x <= right && prev <= top && s.y >= top) {
-        s.contact = true;
-        flight = 'walked';
-        s.vy = 0;
-        s.y = top;
-        s.roof = i;
-        break;
+    default: return;
+  }
+  if(['gate','back','lake','open','browse','visit'].includes(action)) {
+    s.orbit=0;
+    s.zoom=1;
+  }
+}
+if(typeof module!=='undefined') module.exports={start,step,exhibits};
+else {
+  const s=start(), $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
+  let render, frame=0, pointer=null;
+  const fail=()=>{ $('error').hidden=false; };
+  function draw(){
+    frame=0;
+    try {
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      if(!w||!h) return;
+      const d=Math.min(devicePixelRatio,Math.sqrt(1600000/(w*h)));
+      if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+        canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
       }
+      const angle=s.view==='exhibit'?s.angle:s.orbit;
+      const framing=s.browsing ? .72 : s.view==='exhibit' ? 1.17 : 1;
+      render({...s,angle,zoom:s.zoom*framing});
+      $('region').textContent=['Kunlun',s.hour?'Noon':'Night',Math.round(angle)+'°'].join('  ·  ');
+    }catch{fail()}
+  }
+  function update(action,value){
+    step(s,action,value);
+    if(!frame) frame=requestAnimationFrame(draw);
+    if(action==='drag')return;
+    const gate=s.view==='gate',lake=s.view==='lake';
+    $('entrance').hidden=!gate;$('back').hidden=gate;
+    $('items').hidden=$('visit').hidden=!s.browsing;
+    $('next').hidden=s.view!=='exhibit'||s.browsing;
+    $('title').textContent=gate?(s.facade?'Gallery':'Portal'):lake?'Moon Gate Lake':exhibits[s.item];
+    $('detail').textContent=gate?'Change the entrance or explore the river market.':lake?'Return to the gate to revisit your selection.':
+      (s.browsing?'River market · Preview ':'River market · Exhibit ')+(s.item+1)+' of 3';
+    $('light').textContent=s.hour?'Night':'Noon';
+    Array.from($('items').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===s.item)));
+    for(const id of ['gate','lake','browse']) $(id).setAttribute('aria-pressed',String(id==='browse'?s.browsing:id===s.view));
+    if(action==='open'||action==='browse') $('items').children[s.item].focus();
+    if(action==='visit') $('next').focus();
+    if(action==='back') $('open').focus();
+  }
+  for(const b of document.querySelectorAll('nav button,footer button')) {
+    b.onclick=()=>b.id?update(b.id):update('select',Array.from($('items').children).indexOf(b));
+  }
+  addEventListener('keydown',e=>{
+    if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+    const action={e:'change',k:'back',t:'light',Escape:'back'}[e.key.length===1?e.key.toLowerCase():e.key];
+    if(action) update(action);
+  });
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointer=e.clientX};
+  canvas.onlostpointercapture=()=>{pointer=null};
+  canvas.onpointermove=e=>{
+    if(pointer!==null&&canvas.hasPointerCapture(e.pointerId)){
+      update('drag',(e.clientX-pointer)*180/canvas.clientWidth);pointer=e.clientX;
     }
-    if (s.y > 520) {
-      s.state = 'fell';
-      s.miss = flight;
-    }
-    if (s.contact && s.roof === roofs.length - 1 && s.x >= 2330) s.state = 'won';
-    return jumped;
   };
-  return s;
+  canvas.addEventListener('webglcontextlost',fail);
+  try{
+    render=window.makeScene(canvas);
+    new ResizeObserver(()=>update('resize')).observe(canvas);
+    update('start');
+  }catch{fail()}
 }
-
-function clock(step) {
-  let elapsed = 0;
-  return ms => {
-    elapsed += ms * 60;
-    while (elapsed >= 1000 - 1e-7) {
-      step();
-      elapsed -= 1000;
-    }
-  };
-}
-
-if (typeof module !== 'undefined') module.exports = {run, jumpGate, clock, roofs};

@@ -2,197 +2,35 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ember Run</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Jinglianshan 3D · Kunlun</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#171619;color:#f3dfbd;font:16px system-ui;display:grid;place-items:center;min-height:100svh}
-main{width:min(96vw,1100px);padding:18px 0}header,footer,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer{justify-content:space-between}
-h1{margin:0;font:normal clamp(22px,4vw,38px) Georgia;letter-spacing:.06em}
-b{color:#ffb059}button{font:inherit;cursor:pointer;background:transparent;color:inherit;border:1px solid #947654;border-radius:6px;padding:9px 14px;touch-action:manipulation}
-button:hover,button:focus-visible{background:#553533;outline:2px solid #edbb70}button:disabled{opacity:.5;cursor:default}
-canvas{width:100%;display:block;margin:16px auto;touch-action:none;border-radius:10px;box-shadow:0 8px 36px #0005;cursor:pointer}
-#action{background:#a83728;color:#fff4d8;border-color:#f17750;min-width:108px;font-weight:600}
-#action:hover{background:#bc422c}#status{flex:1;min-width:170px}small{color:#dfc9a9}p{margin:12px 0}
-@media(max-width:600px){main{width:96vw}header,footer{font-size:14px}button{padding:8px}canvas{margin:10px 0}}
-@media(prefers-color-scheme:light){body{background:#f4ead8;color:#382426}small{color:#614237}button:hover,button:focus-visible{background:#e8d5b6}b{color:#9c331c}}
+*{box-sizing:border-box}body{margin:0;color:#fff6e4;background:#101d26;font:15px system-ui;min-height:100dvh;display:flex;flex-direction:column}
+canvas{width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+main{position:relative;flex:1;min-height:240px}header,footer,nav,section{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:14px 3vw}header{border-bottom:1px solid #b9a17e55}footer{background:#101d26;border-top:1px solid #b9a17e55;gap:14px}
+b{font:small-caps 22px Georgia;letter-spacing:1px}b:before{content:"山";padding:4px 6px;background:#993e34;color:#ffe8ba;margin-right:10px}
+h1{font:normal clamp(24px,3vw,38px) Georgia;margin:5px 0}small{font-size:11px;color:#e7c58b;letter-spacing:2px;text-transform:uppercase}
+button{cursor:pointer;font:inherit;color:inherit;border:1px solid #8b9599;border-radius:4px;background:#192d36;padding:10px 14px;min-height:42px}
+button:hover{background:#324951}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[aria-pressed=true],button.primary{color:#19252a;background:#f1ce92;border-color:#ffe5b5}
+aside{position:absolute;bottom:0;padding:38px 3vw 15px;width:100%;background:linear-gradient(transparent,#08161aee);pointer-events:none}
+[hidden]{display:none}#error{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;padding:20px;background:#101d26;z-index:2}#error[hidden]{display:none}
+@media(max-width:700px){header,footer{padding:9px 12px}button{padding:8px;font-size:13px}b{font-size:18px}aside{font-size:13px}nav,section{gap:5px}}
 </style>
+<header><b>Jinglianshan 3D</b><nav aria-label="Travel">
+<button id="gate">Gate</button><button id="browse">Browse</button><button id="lake">Lake</button><button id="light">Night</button></nav></header>
 <main>
-<header><h1>Ember Run</h1><nav><b id="count">1 / 8</b><button id="pause" disabled>Pause</button><button id="reset">Restart</button></nav></header>
-<canvas width="960" height="480" aria-label="A rooftop run. Reach the bell on the eighth roof. Tap to jump."></canvas>
-<footer><span id="status" role="status">Reach the bell on the eighth roof.</span><button id="action">Start</button><button id="reload" hidden>Reload</button></footer>
-<p><small>Space or tap to jump · P to pause · R to restart</small></p>
-<noscript>ERROR · Enable JavaScript to play.</noscript>
+<canvas aria-label="Kunlun gallery. Drag to orbit or use Rotate."></canvas>
+<aside aria-live="polite"><small id="region"></small><h1 id="title"></h1><span id="detail"></span></aside>
 </main>
+<footer>
+<section id="entrance"><button id="change">Change gate · E</button><button class="primary" id="open">Browse 3 exhibits</button></section>
+<section id="items" aria-label="River market" hidden><button>Fruit Cart</button><button>Steam Tower</button><button>Spice Bins</button></section>
+<section><button id="turn">Rotate 45°</button><button id="closer" aria-label="Zoom in">＋</button><button id="farther" aria-label="Zoom out">−</button>
+<button class="primary" id="visit" hidden>Visit exhibit</button><button id="next" hidden>Next exhibit</button><button id="back" hidden>Back to gate · K</button></section>
+</footer>
+<div id="error" role="alert" hidden><p>Unable to draw Kunlun. Enable WebGL in a supported browser and retry.</p><button onclick="location.reload()">Reload</button></div>
+<script src="renderer.js"></script>
 <script src="game.js"></script>
-<script>
-const el = id => document.getElementById(id);
-const canvas = document.querySelector('canvas');
-let c, sky, player, mode, press, advance, previous, reduced;
-let framePending=false;
-function requestDraw(){
-  if(framePending||mode==='error')return;
-  framePending=true;
-  requestAnimationFrame(frame);
-}
-function setMode(next) {
-  mode=next;
-  el('pause').disabled = !['running','paused'].includes(mode);
-  el('pause').textContent = mode==='paused'?'Resume':'Pause';
-  el('action').textContent = {ready:'Start',running:'Jump',paused:'Resume',fell:'Retry',won:'Play again'}[mode];
-  const hint = {walked:'Press jump at the gold edge.',short:'Jump later, closer to the edge.',late:'Jump earlier, before leaving the edge.'};
-  el('status').textContent = {ready:'Reach the bell on the eighth roof.',running:'Jump near each gold edge.',paused:'Paused',fell:`Missed the roof ${player.roof+1} jump. ${hint[player.miss]}`,won:'Bell reached! All eight roofs crossed.'}[mode];
-  requestDraw();
-}
-function reset(next='ready') {
-  player=run(); press=false; previous=null;
-  el('count').textContent='1 / 8';
-  advance=clock(()=>{
-    if(mode!=='running')return;
-    const roof=player.roof;
-    player.step(press);press=false;
-    if(player.roof!==roof)el('count').textContent=(player.roof+1)+' / 8';
-    if(player.state!=='running')setMode(player.state);
-  });
-  setMode(next);
-}
-function pause(){
-  if(mode==='paused'){previous=null;setMode('running')}
-  else if(mode==='running'){press=false;setMode('paused')}
-}
-function act(){
-  if(mode==='error')return;
-  if(mode==='running')press=true;
-  else if(mode==='paused')pause();
-  else reset('running');
-}
-function fail(startup=false){
-  if(mode==='error')return;
-  mode='error';
-  el('status').setAttribute('role','alert');
-  el('status').textContent=startup
-    ? 'ERROR · Browser graphics unavailable. Reload or try another browser with Canvas 2D.'
-    : 'ERROR · Run interrupted. Reload to restart. If it happens again, download a fresh copy.';
-  for(const id of ['pause','reset','action'])el(id).disabled=true;
-  el('action').hidden=true;
-  el('reload').hidden=false;
-  el('status').tabIndex=-1;
-  el('status').focus();
-  console.error(startup ? 'Ember Run: graphics initialization unavailable'
-                        : 'Ember Run: simulation or rendering unavailable');
-}
-el('reload').onclick=()=>location.reload();
-window.addEventListener('error',()=>fail());
-el('pause').onclick=()=>{pause();el('action').focus({preventScroll:true})};
-el('reset').onclick=()=>{reset();el('action').focus({preventScroll:true})};
-el('action').onclick=act;
-canvas.onpointerdown=e=>{if(mode!=='error' && e.isPrimary && e.button===0){e.preventDefault();document.activeElement.blur();act()}};
-document.addEventListener('keydown',e=>{
-  if(mode==='error'||e.ctrlKey||e.altKey||e.metaKey)return;
-  if(e.code==='Space' && e.target.tagName==='BUTTON' && e.target!==el('action'))return;
-  const handler={Space:act,ArrowUp:act,KeyP:pause,KeyR:()=>reset()}[e.code];
-  if(handler){e.preventDefault();if(!e.repeat)handler()}
-});
-window.addEventListener('blur',()=>{if(mode==='running')pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden && mode==='running')pause()});
-function dot(x,y,r,color){
-  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
-}
-function poly(color,...p){
-  c.beginPath();c.moveTo(p[0],p[1]);for(let j=2;j<p.length;j+=2)c.lineTo(p[j],p[j+1]);
-  c.closePath();c.fillStyle=color;c.fill();
-}
-function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
-function initGraphics(){
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  reduced=motion.matches;
-  motion.addEventListener('change',event=>{reduced=event.matches;requestDraw()});
-  window.addEventListener('resize',requestDraw);
-  c=canvas.getContext('2d');
-  if(!c)throw Error('Canvas unavailable');
-  sky=c.createLinearGradient(0,0,0,480);
-  sky.addColorStop(0,'#302540');sky.addColorStop(.44,'#c35348');sky.addColorStop(.72,'#ffb961');sky.addColorStop(1,'#642938');
-}
-const ink='#1a1826';
-function draw(now){
-  const width=innerWidth<600?560:960;
-  if(canvas.width!==width)canvas.width=width;
-  const t=reduced?0:now*.001;
-  const camera=Math.max(0,player.x-180);
-  rect(0,0,960,480,sky);
-  const sun=width-150-camera*.04;
-  for(const r of [116,100,83])dot(sun,135,r,'#ffbb5e12');
-  dot(sun,135,74,'#ffdf97');
-  for(let j=0;j<40;j++) {
-    const x=(j*413+1200-camera*.04)%1100-70;
-    rect(x,40+(j*73)%198,20+j*13%105,1+j%3,'#ffdea438');
-  }
-  for(let i=0;i<4;i++){
-    const color=['#a3474b','#803647','#562a40','#352337'][i];
-    for(let x=-100;x<1100;x+=12){
-      const q=x+camera*(.1+i*.08);
-      const y=255+i*42+27*Math.sin(q*.014+i*8)+14*Math.cos(q*.031)+4*Math.sin(q*.107);
-      rect(x,y,13,480-y,color);
-    }
-  }
-  for(let j=0;j<10;j++){
-    const x=j*207-camera*.35, y=294+Math.sin(j*5)*31, color='#45233a';
-    rect(x-18,y,36,200,color);
-    for(let k=0;k<3;k++){
-      const w=60-10*k, top=y-32*k;
-      rect(x-w*.5,top,w,32,color);
-      poly(color,x-w,top-6,x-w*.5,top-9,x,top-35,x+w*.5,top-9,x+w,top-6,x+w*.65,top+5,x-w*.65,top+5);
-      for(let b=-1;b<=1;b++)rect(x+b*12-2,top+8,4,8,'#ed9157');
-    }
-    rect(x-1,y-121,2,38,color);
-  }
-  c.save();c.translate(-camera,0);
-  for(const [i,[a,b,y]] of roofs.entries()){
-    if(b<camera||a>camera+960)continue;
-    rect(a+14,y+13,b-a-28,480,ink);
-    for(let j=a+26;j<b-35;j+=30){
-      rect(j,y+28,15,29,'#713335');rect(j+2,y+30,11,25,'#e07b42');
-      rect(j+6,y+30,2,25,ink);rect(j,y+39,15,3,ink);
-    }
-    poly('#2a1a2e',a,y,b,y,b-12,y+18,a+12,y+18);
-    for(let j=a+6;j<b-5;j+=13)rect(j,y+4,8,7,'#593045');
-    rect(a,y,b-a,3,'#d57544');rect(b-37,y,37,4,'#ffdf78');
-    if(i<7){
-      rect(b-20,y+12,2,22,ink);dot(b-19,y+38,10,'#ffb341');dot(b-19,y+38,5,'#ffe7a2');
-      rect(b-21,y+48,4,12,'#f24a29');
-    }
-  }
-  rect(2370,158,9,130,ink);rect(2300,156,100,9,ink);rect(2330,164,3,29,ink);
-  poly('#ffd76b',2310,229,2317,197,2325,190,2338,190,2345,197,2352,229);
-  dot(2331,231,6,'#ffd76b');
-  c.save();c.translate(player.x,player.y);
-  c.shadowColor='#ffd881';c.shadowBlur=6;
-  const stride=player.contact&&mode==='running'?Math.sin(player.tick*.56)*6:0;
-  poly('#db3120',-2,-23,-38,-26+Math.cos(t*12)*5,-29,-20,-48,-13,-1,-17);
-  for(const d of [-1,1])rect(d*(5+stride)-3,-10,7,10,ink);
-  dot(0,-17,12,ink);dot(2,-30,12,ink);
-  poly(ink,-8,-34,-15,-53,-1,-40,3,-39,9,-55,11,-31);
-  rect(-11,-23,23,5,'#ff4932');dot(8,-32,2,'#ffdb80');
-  c.restore();c.restore();
-  for(let j=0;j<60;j++)dot((j*517+t*18)%960,480-(j*53+t*13)%480,1+j%2,'#ffd67d87');
-  if(mode!=='running'){
-    const title={ready:'Ember Run',won:'Bell reached',fell:'Try again',paused:'Paused'}[mode];
-    c.fillStyle='#26152855';c.fillRect(0,0,960,480);
-    c.fillStyle='#fff0ca';c.font=width<600?'bold 48px Georgia':'bold 68px Georgia';c.fillText(title,44,114);
-    c.font='24px system-ui';c.fillText('Space or tap to '+el('action').textContent.toLowerCase(),48,157);
-  }
-}
-function frame(now){
-  if(mode==='error')return;
-  try {
-    if(mode==='running' && previous!=null)advance(Math.min(100,now-previous));
-    previous=now;draw(now);
-    // A fall or finish during advance is already visible in this frame.
-    framePending=false;
-    if(mode==='running')requestDraw();
-  } catch {fail()}
-}
-try {initGraphics()} catch {fail(true)}
-if(mode!=='error'){
-  reset();
-}
-</script>
 </html>

@@ -26,8 +26,8 @@ jobs:
       - name: Build and exercise the standalone file
         run: |
           python3 -B package.py
-          node playtest.cjs EmberRun.html "$GITHUB_SHA"
-          sha256sum EmberRun.html playtest-receipt.json > SHA256SUMS.txt
+          node playtest.cjs Jinglianshan3D.html "$GITHUB_SHA"
+          sha256sum Jinglianshan3D.html playtest-receipt.json > SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: upload
         with:
@@ -35,12 +35,12 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           path: |
-            EmberRun.html
+            Jinglianshan3D.html
             playtest-receipt.json
             SHA256SUMS.txt
   publish:
     needs: test
-    if: github.repository == 'fengie/Heaven_gametest_1' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.repository == 'fengie/jinglianshan_3d' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     concurrency:
@@ -61,8 +61,8 @@ jobs:
         run: |
           set -euo pipefail
           tag="playtest-$GITHUB_SHA"
-          digest=$(sha256sum EmberRun.html | cut -d' ' -f1)
-          sha256sum EmberRun.html playtest-receipt.json | cmp - SHA256SUMS.txt
+          digest=$(sha256sum Jinglianshan3D.html | cut -d' ' -f1)
+          sha256sum Jinglianshan3D.html playtest-receipt.json | cmp - SHA256SUMS.txt
           jq -e --arg sha "$GITHUB_SHA" --arg digest "$digest" '
             .revision==$sha and .sha256==$digest and .result=="pass"' playtest-receipt.json
           current() {
@@ -76,14 +76,14 @@ jobs:
             grep -Fxq 'release not found' lookup.log || { cat lookup.log >&2; exit 1; }
             current
             gh release create "$tag" --target "$GITHUB_SHA" --latest \
-              --title "Ember Run · ${GITHUB_SHA:0:8}" \
-              --notes "Download EmberRun.html and open it offline. Space or tap to jump, P to pause, R to reset. Source $GITHUB_SHA." \
-              EmberRun.html playtest-receipt.json SHA256SUMS.txt
+              --title "Jinglianshan 3D · ${GITHUB_SHA:0:8}" \
+              --notes "Download Jinglianshan3D.html and open it offline. Change the gate, browse the river market and return from the lake. Source $GITHUB_SHA." \
+              Jinglianshan3D.html playtest-receipt.json SHA256SUMS.txt
           fi
           test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
           gh api "repos/$GH_REPO/releases/latest" | jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" '
             .tag_name==$tag and .target_commitish==$sha'
-          for asset in EmberRun.html playtest-receipt.json SHA256SUMS.txt; do
+          for asset in Jinglianshan3D.html playtest-receipt.json SHA256SUMS.txt; do
             curl -fsSL --retry 3 "https://github.com/$GH_REPO/releases/latest/download/$asset" -o received
             cmp "$asset" received
           done
