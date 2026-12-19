@@ -30,7 +30,42 @@ function step(s, action, value) {
     s.zoom=1;
   }
 }
-if(typeof module!=='undefined') module.exports={start,step,exhibits};
+// Times are elapsed seconds in this session. Only settled balances survive a new trip.
+function court(saved={points:0,herbs:0,practice:0,completed:0}) {
+  const limit=1e9;
+  let {points,herbs,practice,completed}=saved;
+  if(Object.keys(saved).length!==4 || herbs>1 ||
+      ![points,herbs,practice,completed].every(n=>Number.isInteger(n)&&n>=0&&n<=limit))
+    throw new RangeError('Invalid court record');
+  let job=null, proof=false, departed=0, ready=0;
+  const settled=()=>({points,herbs,practice,completed});
+  function act(action,now) {
+    if(!Number.isFinite(now)||now<ready) return false;
+    ready=now+.5;
+    if((action==='Hunt'||action==='Gather')&&!job) {
+      job=action;
+      departed=now;
+    } else if(action==='Field'&&job&&!proof&&now>=departed+6) {
+      proof=true;
+    } else if(action==='Report'&&proof) {
+      const reward=job==='Hunt'?9:5;
+      if(points+reward>limit||completed===limit) return false;
+      points+=reward;
+      completed++;
+      job=null;
+      proof=false;
+    } else if(action==='Buy'&&points>=7&&!herbs) {
+      points-=7;
+      herbs=1;
+    } else if(action==='Practice'&&herbs&&practice<limit) {
+      herbs=0;
+      practice++;
+    } else return false;
+    return true;
+  }
+  return {act,settled,state:()=>({...settled(),job,proof})};
+}
+if(typeof module!=='undefined') module.exports={start,step,exhibits,court};
 else {
   const s=start(), $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
   let render, frame=0, pointer=null;
